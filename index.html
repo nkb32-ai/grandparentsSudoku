@@ -2,70 +2,28 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Grandmaster Sudoku — Editorial Edition</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Newsreader (Editorial Serif), Inter (UI Sans), JetBrains Mono (Digits) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
 
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        serif: ['Newsreader', 'Georgia', 'serif'],
-                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                    },
-                    colors: {
-                        paper: {
-                            bg: '#FAF8F5',
-                            surface: '#F2EFE9',
-                            elevated: '#FFFFFF',
-                            border: '#D6D1C7',
-                            heavy: '#1C1B18',
-                            text: '#1C1B18',
-                            muted: '#6E6A61',
-                            accent: '#234E70', // Deep Editorial Navy
-                            accentSoft: '#E3ECF4',
-                            highlight: '#F0EBE1',
-                            match: '#D8E6F2',
-                            given: '#1C1B18',
-                            user: '#1E568A',
-                            error: '#B9382C',
-                            errorBg: '#FBEAE8',
-                        },
-                        slate: {
-                            bg: '#0E1013',
-                            surface: '#16191E',
-                            elevated: '#1E2229',
-                            border: '#2E3440',
-                            heavy: '#E5E9F0',
-                            text: '#ECEFF4',
-                            muted: '#8892A2',
-                            accent: '#6BA4D9',
-                            accentSoft: '#1D2D3E',
-                            highlight: '#1A1F26',
-                            match: '#23364B',
-                            given: '#ECEFF4',
-                            user: '#7CC0FF',
-                            error: '#F26D61',
-                            errorBg: '#361B19',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    <!-- Home-screen app (PWA) setup: works offline once installed -->
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#FAF8F5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Sudoku">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+
+    <!-- Bundled styles & fonts (no network needed) -->
+    <link rel="stylesheet" href="fonts.css">
+    <link rel="stylesheet" href="styles.css">
 
     <style>
         /* Custom tactile & responsive rules for crisp grid geometry */
         * {
             -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation; /* Allow pinch-zoom but block double-tap zoom on rapid taps */
             user-select: none;
             -webkit-user-select: none;
         }
@@ -75,6 +33,12 @@
             height: 100%;
             margin: 0;
             padding: 0;
+        }
+
+        /* Keep controls clear of the notch and home indicator when launched from the home screen */
+        body {
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+            box-sizing: border-box;
         }
 
         /* Crisp 9x9 Grid Layout */
@@ -186,7 +150,7 @@
                     <span id="currentDifficultyLabel">Master</span>
                     <svg class="w-4 h-4 opacity-85" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
                 </button>
-                <div id="mistakeBadge" class="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-paper-surface dark:bg-slate-surface border border-paper-border dark:border-slate-border text-sm sm:text-base font-mono font-semibold text-paper-text dark:text-slate-text transition-colors">
+                <div id="mistakeBadge" class="min-h-[36px] whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-paper-surface dark:bg-slate-surface border border-paper-border dark:border-slate-border text-sm sm:text-base font-mono font-semibold text-paper-text dark:text-slate-text transition-colors">
                     <span class="text-paper-muted dark:text-slate-muted font-sans text-xs sm:text-sm font-semibold">Mistakes:</span>
                     <strong id="mistakeCount" class="text-paper-error dark:text-slate-error font-bold">0</strong><span id="mistakeLimitSuffix" class="text-paper-muted dark:text-slate-muted">/ 3</span>
                 </div>
@@ -272,7 +236,7 @@
             </button>
 
             <!-- Corner Notes (Primary Pencil Button) -->
-            <button id="cornerNoteBtn" class="min-h-[56px] relative flex flex-col items-center justify-center py-2 rounded-xl bg-paper-surface dark:bg-slate-surface border border-paper-border dark:border-slate-border text-paper-text dark:text-slate-text transition tactile-btn" title="Corner Marks (Snyder Notation)">
+            <button id="cornerNoteBtn" class="min-h-[56px] relative flex flex-col items-center justify-center py-2 rounded-xl bg-paper-surface dark:bg-slate-surface border border-paper-border dark:border-slate-border text-paper-text dark:text-slate-text transition tactile-btn" title="Notes (fixed 3x3 positions)">
                 <div class="w-6 h-6 border-[1.5px] border-current rounded-[4px] relative flex items-start justify-start p-[1.5px]">
                     <span class="text-[9px] font-mono font-bold leading-none">1</span>
                     <span class="text-[9px] font-mono font-bold leading-none ml-auto">2</span>
@@ -329,16 +293,16 @@
                 <button data-diff="hard" class="diff-option min-h-[64px] w-full text-left p-4 rounded-xl border border-paper-border dark:border-slate-border hover:border-paper-accent dark:hover:border-slate-accent bg-paper-bg dark:bg-slate-bg transition flex items-center justify-between gap-2 tactile-btn">
                     <div>
                         <div class="font-bold text-base">Hard</div>
-                        <div class="text-sm text-paper-muted dark:text-slate-muted">Hidden pairs, pointing pairs & clean deductions</div>
+                        <div class="text-sm text-paper-muted dark:text-slate-muted">Needs pointing, box/line reduction or pairs</div>
                     </div>
-                    <span class="text-sm font-mono font-semibold text-paper-muted dark:text-slate-muted shrink-0">~30 clues</span>
+                    <span class="text-sm font-mono font-semibold text-paper-muted dark:text-slate-muted shrink-0">★</span>
                 </button>
                 <button data-diff="expert" class="diff-option min-h-[64px] w-full text-left p-4 rounded-xl border border-paper-border dark:border-slate-border hover:border-paper-accent dark:hover:border-slate-accent bg-paper-bg dark:bg-slate-bg transition flex items-center justify-between gap-2 tactile-btn">
                     <div>
                         <div class="font-bold text-base">Expert</div>
-                        <div class="text-sm text-paper-muted dark:text-slate-muted">X-Wings, naked triples & deep Snyder chains</div>
+                        <div class="text-sm text-paper-muted dark:text-slate-muted">Needs triples or an X-Wing</div>
                     </div>
-                    <span class="text-sm font-mono font-semibold text-paper-muted dark:text-slate-muted shrink-0">~26 clues</span>
+                    <span class="text-sm font-mono font-semibold text-paper-muted dark:text-slate-muted shrink-0">★★</span>
                 </button>
                 <button data-diff="master" class="diff-option min-h-[64px] w-full text-left p-4 rounded-xl border border-paper-border dark:border-slate-border hover:border-paper-accent dark:hover:border-slate-accent bg-paper-bg dark:bg-slate-bg transition flex items-center justify-between gap-2 tactile-btn">
                     <div>
@@ -346,16 +310,16 @@
                             Master
                             <span class="text-xs uppercase tracking-wider px-2 py-0.5 rounded bg-paper-accentSoft dark:bg-slate-accentSoft text-paper-accent dark:text-slate-accent font-bold">Top Tier</span>
                         </div>
-                        <div class="text-sm text-paper-muted dark:text-slate-muted">Swordfish, XY-Wings & sparse clue symmetry</div>
+                        <div class="text-sm text-paper-muted dark:text-slate-muted">Needs Swordfish, XY-Wing, XYZ-Wing or quads</div>
                     </div>
-                    <span class="text-sm font-mono font-semibold text-paper-muted dark:text-slate-muted shrink-0">~23 clues</span>
+                    <span class="text-sm font-mono font-semibold text-paper-muted dark:text-slate-muted shrink-0">★★★</span>
                 </button>
                 <button data-diff="diabolical" class="diff-option min-h-[64px] w-full text-left p-4 rounded-xl border border-paper-border dark:border-slate-border hover:border-paper-accent dark:hover:border-slate-accent bg-paper-bg dark:bg-slate-bg transition flex items-center justify-between gap-2 tactile-btn">
                     <div>
                         <div class="font-bold text-base">Diabolical</div>
-                        <div class="text-sm text-paper-muted dark:text-slate-muted">Minimal givens, forcing chains & bifurcation</div>
+                        <div class="text-sm text-paper-muted dark:text-slate-muted">Needs coloring chains or a Jellyfish</div>
                     </div>
-                    <span class="text-sm font-mono font-semibold text-paper-muted dark:text-slate-muted shrink-0">19–21 clues</span>
+                    <span class="text-sm font-mono font-semibold text-paper-muted dark:text-slate-muted shrink-0">★★★★</span>
                 </button>
             </div>
         </div>
@@ -455,7 +419,7 @@
                             Redo
                         </button>
                     </div>
-                    <p class="text-xs text-paper-muted dark:text-slate-muted mt-1.5">Populates all valid candidate digits into empty cells as center notes.</p>
+                    <p class="text-xs text-paper-muted dark:text-slate-muted mt-1.5">Fills every empty cell with its valid candidates as notes.</p>
                 </div>
 
                 <div class="pt-3 border-t border-paper-border dark:border-slate-border flex gap-2.5">
@@ -509,11 +473,11 @@
                 <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </div>
             <h2 class="font-serif text-2xl font-semibold mb-1">3 Mistakes Reached</h2>
-            <p class="text-base text-paper-muted dark:text-slate-muted mb-6">You can continue playing with unlimited mistakes, retry this board, or start fresh.</p>
+            <p class="text-base text-paper-muted dark:text-slate-muted mb-6">You can keep going on this puzzle with no mistake limit, retry this board, or start fresh.</p>
 
             <div class="space-y-2.5">
                 <button id="secondChanceBtn" class="min-h-[50px] w-full py-3 rounded-xl bg-paper-accent dark:bg-slate-accent text-white dark:text-slate-bg font-bold text-base shadow-md tactile-btn">
-                    Continue (Switch to Unlimited)
+                    Continue This Puzzle (No Limit)
                 </button>
                 <button id="gameOverRetryBtn" class="min-h-[48px] w-full py-3 rounded-xl border border-paper-border dark:border-slate-border font-semibold text-base hover:bg-paper-surface dark:hover:bg-slate-surface tactile-btn">
                     Restart Same Puzzle
@@ -551,12 +515,13 @@
         </div>
     </div>
 
+    <script src="engine.js"></script>
     <script>
         /**
-         * GRANDMASTER SUDOKU ENGINE & UI CONTROLLER
+         * GRANDMASTER SUDOKU UI CONTROLLER (puzzle engine lives in engine.js)
          * Architecture:
          * 1. Procedural Web Audio Tactile Synthesizer (Zero external assets)
-         * 2. Fast Bitmask & Backtracking Unique-Solution Generator + Human-Logic Hint Analyzer
+         * 2. Background puzzle generation (Web Worker) with a small ready-made puzzle bank
          * 3. Dual-Pencil Mark State Manager (Corner Snyder + Center Candidate + Unlimited Undo/Redo)
          * 4. Responsive DOM Renderer & LocalStorage Persistence
          */
@@ -660,328 +625,6 @@
         const feedback = new TactileFeedback();
 
         // ==========================================
-        // 2. MASTER SUDOKU GENERATOR & LOGIC ENGINE
-        // ==========================================
-        class SudokuEngine {
-            static getPeers(idx) {
-                const r = Math.floor(idx / 9);
-                const c = idx % 9;
-                const br = Math.floor(r / 3) * 3;
-                const bc = Math.floor(c / 3) * 3;
-                const peers = new Set();
-                for (let i = 0; i < 9; i++) {
-                    peers.add(r * 9 + i);
-                    peers.add(i * 9 + c);
-                    peers.add((br + Math.floor(i / 3)) * 9 + (bc + (i % 3)));
-                }
-                peers.delete(idx);
-                return Array.from(peers);
-            }
-
-            // Generate a complete valid 9x9 solved board using randomized backtracking
-            static generateFullBoard() {
-                const board = new Array(81).fill(0);
-                const rows = new Array(9).fill(0);
-                const cols = new Array(9).fill(0);
-                const boxes = new Array(9).fill(0);
-
-                const shuffle = (arr) => {
-                    for (let i = arr.length - 1; i > 0; i--) {
-                        const j = Math.floor(Math.random() * (i + 1));
-                        [arr[i], arr[j]] = [arr[j], arr[i]];
-                    }
-                    return arr;
-                };
-
-                const solve = (idx) => {
-                    if (idx === 81) return true;
-                    const r = Math.floor(idx / 9);
-                    const c = idx % 9;
-                    const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
-                    const used = rows[r] | cols[c] | boxes[b];
-
-                    const digits = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-                    for (const d of digits) {
-                        const bit = 1 << d;
-                        if (!(used & bit)) {
-                            board[idx] = d;
-                            rows[r] |= bit;
-                            cols[c] |= bit;
-                            boxes[b] |= bit;
-                            if (solve(idx + 1)) return true;
-                            board[idx] = 0;
-                            rows[r] &= ~bit;
-                            cols[c] &= ~bit;
-                            boxes[b] &= ~bit;
-                        }
-                    }
-                    return false;
-                };
-
-                solve(0);
-                return board;
-            }
-
-            // Fast MRV (Minimum Remaining Values) solver that counts solutions up to `limit`
-            static countSolutions(puzzle, limit = 2) {
-                const board = puzzle.slice();
-                const rows = new Array(9).fill(0);
-                const cols = new Array(9).fill(0);
-                const boxes = new Array(9).fill(0);
-
-                for (let i = 0; i < 81; i++) {
-                    const val = board[i];
-                    if (val !== 0) {
-                        const r = Math.floor(i / 9);
-                        const c = i % 9;
-                        const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
-                        const bit = 1 << val;
-                        if ((rows[r] | cols[c] | boxes[b]) & bit) return 0; // Invalid state
-                        rows[r] |= bit;
-                        cols[c] |= bit;
-                        boxes[b] |= bit;
-                    }
-                }
-
-                let solutions = 0;
-
-                const search = () => {
-                    if (solutions >= limit) return;
-
-                    // Pick empty cell with fewest valid candidates (MRV heuristic)
-                    let bestIdx = -1;
-                    let bestMask = 0;
-                    let minCount = 10;
-
-                    for (let i = 0; i < 81; i++) {
-                        if (board[i] === 0) {
-                            const r = Math.floor(i / 9);
-                            const c = i % 9;
-                            const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
-                            const avail = ~(rows[r] | cols[c] | boxes[b]) & 0x3FE; // bits 1..9
-                            // Count set bits
-                            let cnt = 0;
-                            let temp = avail;
-                            while (temp) {
-                                temp &= temp - 1;
-                                cnt++;
-                            }
-                            if (cnt === 0) return; // Dead end
-                            if (cnt < minCount) {
-                                minCount = cnt;
-                                bestIdx = i;
-                                bestMask = avail;
-                                if (cnt === 1) break;
-                            }
-                        }
-                    }
-
-                    if (bestIdx === -1) {
-                        solutions++;
-                        return;
-                    }
-
-                    const r = Math.floor(bestIdx / 9);
-                    const c = bestIdx % 9;
-                    const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
-
-                    for (let d = 1; d <= 9; d++) {
-                        const bit = 1 << d;
-                        if (bestMask & bit) {
-                            board[bestIdx] = d;
-                            rows[r] |= bit;
-                            cols[c] |= bit;
-                            boxes[b] |= bit;
-
-                            search();
-
-                            board[bestIdx] = 0;
-                            rows[r] &= ~bit;
-                            cols[c] &= ~bit;
-                            boxes[b] &= ~bit;
-
-                            if (solutions >= limit) return;
-                        }
-                    }
-                };
-
-                search();
-                return solutions;
-            }
-
-            // Generate a puzzle with guaranteed unique solution and rotational symmetry
-            static generatePuzzle(difficulty = 'master') {
-                const targetCluesMap = {
-                    hard: 30,
-                    expert: 26,
-                    master: 23,
-                    diabolical: 20
-                };
-                const targetClues = targetCluesMap[difficulty] || 23;
-                const solution = this.generateFullBoard();
-                const puzzle = solution.slice();
-
-                // Pair indices symmetrically (180-degree rotational symmetry for classic editorial elegance)
-                const pairs = [];
-                for (let i = 0; i < 40; i++) {
-                    pairs.push([i, 80 - i]);
-                }
-                // Shuffle pairs
-                for (let i = pairs.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
-                }
-
-                let clues = 81;
-
-                // Try removing center cell first if needed
-                if (clues > targetClues && Math.random() > 0.4) {
-                    const backup = puzzle[40];
-                    puzzle[40] = 0;
-                    if (this.countSolutions(puzzle, 2) === 1) {
-                        clues--;
-                    } else {
-                        puzzle[40] = backup;
-                    }
-                }
-
-                // Remove symmetric pairs while preserving uniqueness
-                for (const [a, b] of pairs) {
-                    if (clues <= targetClues) break;
-                    const bakA = puzzle[a];
-                    const bakB = puzzle[b];
-                    puzzle[a] = 0;
-                    puzzle[b] = 0;
-
-                    if (this.countSolutions(puzzle, 2) === 1) {
-                        clues -= 2;
-                    } else {
-                        puzzle[a] = bakA;
-                        puzzle[b] = bakB;
-                    }
-                }
-
-                // If still above target for Master/Diabolical, try single-cell asymmetric dig
-                if (clues > targetClues) {
-                    const singles = Array.from({ length: 81 }, (_, i) => i);
-                    for (let i = singles.length - 1; i > 0; i--) {
-                        const j = Math.floor(Math.random() * (i + 1));
-                        [singles[i], singles[j]] = [singles[j], singles[i]];
-                    }
-                    for (const idx of singles) {
-                        if (clues <= targetClues) break;
-                        if (puzzle[idx] === 0) continue;
-                        const bak = puzzle[idx];
-                        puzzle[idx] = 0;
-                        if (this.countSolutions(puzzle, 2) === 1) {
-                            clues--;
-                        } else {
-                            puzzle[idx] = bak;
-                        }
-                    }
-                }
-
-                return { puzzle, solution };
-            }
-
-            // Compute valid candidates for every empty cell on current board
-            static computeCandidates(board) {
-                const cands = Array.from({ length: 81 }, () => new Set());
-                for (let i = 0; i < 81; i++) {
-                    if (board[i] !== 0) continue;
-                    const peers = this.getPeers(i);
-                    const used = new Set(peers.map(p => board[p]).filter(v => v !== 0));
-                    for (let d = 1; d <= 9; d++) {
-                        if (!used.has(d)) cands[i].add(d);
-                    }
-                }
-                return cands;
-            }
-
-            // Human-Logic Smart Hint Finder (Naked Single -> Hidden Single -> Pointing/Box-Line -> Fallback)
-            static getLogicalHint(currentBoard, solution) {
-                // First, check if user has any wrong entries on the board
-                for (let i = 0; i < 81; i++) {
-                    if (currentBoard[i] !== 0 && currentBoard[i] !== solution[i]) {
-                        return {
-                            type: 'error',
-                            cell: i,
-                            digit: solution[i],
-                            message: `R${Math.floor(i/9)+1}C${(i%9)+1} contains an incorrect digit (${currentBoard[i]}).`
-                        };
-                    }
-                }
-
-                const cands = this.computeCandidates(currentBoard);
-
-                // 1. Check for Naked Singles
-                for (let i = 0; i < 81; i++) {
-                    if (currentBoard[i] === 0 && cands[i].size === 1) {
-                        const digit = Array.from(cands[i])[0];
-                        return {
-                            type: 'naked_single',
-                            cell: i,
-                            digit,
-                            message: `Naked Single: R${Math.floor(i/9)+1}C${(i%9)+1} can only be ${digit}.`
-                        };
-                    }
-                }
-
-                // 2. Check for Hidden Singles in Boxes, Rows, and Columns
-                const houses = [];
-                for (let b = 0; b < 9; b++) {
-                    const br = Math.floor(b / 3) * 3;
-                    const bc = (b % 3) * 3;
-                    const cells = [];
-                    for (let i = 0; i < 9; i++) cells.push((br + Math.floor(i / 3)) * 9 + (bc + (i % 3)));
-                    houses.push({ name: `Box ${b + 1}`, cells });
-                }
-                for (let r = 0; r < 9; r++) {
-                    houses.push({ name: `Row ${r + 1}`, cells: Array.from({ length: 9 }, (_, c) => r * 9 + c) });
-                }
-                for (let c = 0; c < 9; c++) {
-                    houses.push({ name: `Column ${c + 1}`, cells: Array.from({ length: 9 }, (_, r) => r * 9 + c) });
-                }
-
-                for (const house of houses) {
-                    for (let d = 1; d <= 9; d++) {
-                        const possibleCells = house.cells.filter(idx => currentBoard[idx] === 0 && cands[idx].has(d));
-                        if (possibleCells.length === 1) {
-                            const idx = possibleCells[0];
-                            return {
-                                type: 'hidden_single',
-                                cell: idx,
-                                digit: d,
-                                message: `Hidden Single in ${house.name}: ${d} only fits in R${Math.floor(idx/9)+1}C${(idx%9)+1}.`
-                            };
-                        }
-                    }
-                }
-
-                // 3. Fallback: Strategic Cell Reveal (Lowest candidate count)
-                let bestIdx = -1;
-                let minLen = 10;
-                for (let i = 0; i < 81; i++) {
-                    if (currentBoard[i] === 0 && cands[i].size < minLen) {
-                        minLen = cands[i].size;
-                        bestIdx = i;
-                    }
-                }
-
-                if (bestIdx !== -1) {
-                    return {
-                        type: 'deduction',
-                        cell: bestIdx,
-                        digit: solution[bestIdx],
-                        message: `Advanced Chain Deduction: R${Math.floor(bestIdx/9)+1}C${(bestIdx%9)+1} resolves to ${solution[bestIdx]}.`
-                    };
-                }
-
-                return null;
-            }
-        }
-
-        // ==========================================
         // 3. APPLICATION STATE & STORAGE
         // ==========================================
         const STORAGE_KEY_GAME = 'grandmaster_sudoku_game_v2';
@@ -1032,12 +675,13 @@
             inputMode: 'cell-first', // 'cell-first' | 'digit-first'
             noteMode: 'none', // 'none' | 'corner' | 'center'
             mistakes: 0,
-            lastCountedMistakeKey: null, // Prevents duplicate counting if same wrong digit is tapped repeatedly in same cell
+            limitWaived: false, // True after "Continue" on the game-over screen: unlimited mistakes for this game only
             elapsedSeconds: 0,
             isPaused: false,
             isComplete: false,
             checkedErrors: new Set(),
-            hintCell: null
+            hint: null, // Pending hint from the logic engine (shown on first tap, applied on second)
+            technique: null // Hardest technique this puzzle requires (revealed on completion)
         };
 
         let undoStack = [];
@@ -1148,8 +792,7 @@
             undoStack.push({
                 board: gameState.board.slice(),
                 cornerNotes: gameState.cornerNotes.map(arr => arr.slice()),
-                centerNotes: gameState.centerNotes.map(arr => arr.slice()),
-                mistakes: gameState.mistakes
+                centerNotes: gameState.centerNotes.map(arr => arr.slice())
             });
             if (undoStack.length > 150) undoStack.shift();
             redoStack = [];
@@ -1161,16 +804,14 @@
             redoStack.push({
                 board: gameState.board.slice(),
                 cornerNotes: gameState.cornerNotes.map(arr => arr.slice()),
-                centerNotes: gameState.centerNotes.map(arr => arr.slice()),
-                mistakes: gameState.mistakes
+                centerNotes: gameState.centerNotes.map(arr => arr.slice())
             });
             const prev = undoStack.pop();
             gameState.board = prev.board;
             gameState.cornerNotes = prev.cornerNotes;
             gameState.centerNotes = prev.centerNotes;
-            gameState.mistakes = prev.mistakes;
             gameState.checkedErrors.clear();
-            gameState.hintCell = null;
+            gameState.hint = null;
             feedback.play('tap');
             renderBoard();
             saveGame();
@@ -1181,14 +822,12 @@
             undoStack.push({
                 board: gameState.board.slice(),
                 cornerNotes: gameState.cornerNotes.map(arr => arr.slice()),
-                centerNotes: gameState.centerNotes.map(arr => arr.slice()),
-                mistakes: gameState.mistakes
+                centerNotes: gameState.centerNotes.map(arr => arr.slice())
             });
             const next = redoStack.pop();
             gameState.board = next.board;
             gameState.cornerNotes = next.cornerNotes;
             gameState.centerNotes = next.centerNotes;
-            gameState.mistakes = next.mistakes;
             gameState.checkedErrors.clear();
             feedback.play('tap');
             renderBoard();
@@ -1198,7 +837,7 @@
         function handleCellTap(idx) {
             if (gameState.isPaused || gameState.isComplete) return;
             gameState.selectedCell = idx;
-            gameState.hintCell = null;
+            gameState.hint = null;
 
             if (gameState.inputMode === 'digit-first' && gameState.activeDigit !== null) {
                 applyDigitToCell(idx, gameState.activeDigit);
@@ -1237,6 +876,7 @@
 
             pushHistory();
             gameState.checkedErrors.delete(idx);
+            gameState.hint = null;
 
             // Note Mode: Corner or Center
             if (gameState.noteMode !== 'none') {
@@ -1263,7 +903,6 @@
             // Normal Digit Placement (Toggle off if tapping same digit)
             if (gameState.board[idx] === digit) {
                 gameState.board[idx] = 0;
-                gameState.lastCountedMistakeKey = null;
                 feedback.play('tap');
                 renderBoard();
                 return;
@@ -1277,12 +916,8 @@
             // Check against unique solution (or Sudoku row/col/box rule conflict)
             const isWrong = digit !== gameState.solution[idx];
             if (isWrong) {
-                const mistakeKey = `${idx}:${digit}`;
-                // Count mistake reliably unless this exact wrong digit was just counted on the same cell
-                if (gameState.lastCountedMistakeKey !== mistakeKey) {
-                    gameState.mistakes++;
-                    gameState.lastCountedMistakeKey = mistakeKey;
-                }
+                // Every wrong entry counts (matches Sudoku.com); undo does not refund it
+                gameState.mistakes++;
 
                 feedback.play('error');
                 const cellEl = gridEl.children[idx];
@@ -1302,14 +937,13 @@
                 renderBoard();
 
                 // Trigger 3-Strike Limit modal if in Strict Mode
-                if (prefs.mistakeMode === 'strict' && gameState.mistakes >= 3) {
+                if (isMistakeLimitActive() && gameState.mistakes >= 3) {
                     stats.streak = 0;
                     saveStats();
                     setTimeout(() => openModal('gameOverModal'), 320);
                 }
                 return;
             } else {
-                gameState.lastCountedMistakeKey = null;
                 feedback.play('place');
                 const digitEl = gridEl.children[idx].querySelector('.cell-digit');
                 digitEl.classList.remove('animate-pop');
@@ -1346,6 +980,7 @@
             gameState.cornerNotes[idx] = [];
             gameState.centerNotes[idx] = [];
             gameState.checkedErrors.delete(idx);
+            gameState.hint = null;
             feedback.play('tap');
             renderBoard();
             saveGame();
@@ -1354,14 +989,16 @@
         function fillAutoNotes() {
             if (gameState.isPaused || gameState.isComplete) return;
             pushHistory();
+            gameState.hint = null;
             const cands = SudokuEngine.computeCandidates(gameState.board);
             for (let i = 0; i < 81; i++) {
                 if (gameState.board[i] === 0) {
-                    gameState.centerNotes[i] = Array.from(cands[i]);
+                    gameState.cornerNotes[i] = Array.from(cands[i]).sort((a, b) => a - b);
+                    gameState.centerNotes[i] = [];
                 }
             }
             feedback.play('note');
-            setStatus('All valid center candidates populated.');
+            setStatus('All valid candidates filled in as notes.');
             renderBoard();
             saveGame();
         }
@@ -1389,17 +1026,29 @@
 
         function triggerLogicalHint() {
             if (gameState.isPaused || gameState.isComplete) return;
-            const hint = SudokuEngine.getLogicalHint(gameState.board, gameState.solution);
+            const hint = SudokuEngine.getLogicalHint(
+                gameState.board, gameState.solution, gameState.cornerNotes, gameState.centerNotes
+            );
             if (!hint) return;
 
+            // First tap explains and highlights the step; tapping again on the same step applies it
+            const isSecondTap = gameState.hint && gameState.hint.key === hint.key && hint.type !== 'error';
             gameState.selectedCell = hint.cell;
-            gameState.hintCell = hint.cell;
-            setStatus(hint.message, true);
-            feedback.play('place');
 
-            // If user taps Hint a second time on the already-hinted cell, fill the digit automatically
-            if (hint.type !== 'error') {
-                pushHistory();
+            if (!isSecondTap) {
+                gameState.hint = hint;
+                const action = hint.type === 'place' ? 'fill it in' : 'remove the crossed-out notes';
+                setStatus(hint.type === 'error' ? hint.message : `${hint.message} Tap Hint again to ${action}.`, true);
+                feedback.play('tap');
+                renderBoard();
+                saveGame();
+                return;
+            }
+
+            pushHistory();
+            gameState.hint = null;
+
+            if (hint.type === 'place') {
                 gameState.board[hint.cell] = hint.digit;
                 gameState.cornerNotes[hint.cell] = [];
                 gameState.centerNotes[hint.cell] = [];
@@ -1409,7 +1058,18 @@
                         gameState.centerNotes[p] = gameState.centerNotes[p].filter(n => n !== hint.digit);
                     }
                 }
+                setStatus(`Filled in ${hint.digit} at R${Math.floor(hint.cell / 9) + 1}C${(hint.cell % 9) + 1}.`);
+                feedback.play('place');
                 checkVictory();
+            } else {
+                // Cells without notes get their full candidate list first, so the elimination is visible
+                for (const [cell, digits] of Object.entries(hint.notesAfter)) {
+                    gameState.cornerNotes[cell] = digits.slice();
+                    gameState.centerNotes[cell] = [];
+                }
+                const n = hint.elims.length;
+                setStatus(`${hint.technique}: removed ${n} candidate${n === 1 ? '' : 's'}.`);
+                feedback.play('note');
             }
 
             renderBoard();
@@ -1449,7 +1109,8 @@
 
             // Show Victory Modal
             document.getElementById('victorySubtitle').textContent =
-                `${capitalize(diff)} Puzzle Completed • ${gameState.mistakes} ${gameState.mistakes === 1 ? 'Mistake' : 'Mistakes'}`;
+                `${capitalize(diff)} Puzzle Completed • ${gameState.mistakes} ${gameState.mistakes === 1 ? 'Mistake' : 'Mistakes'}` +
+                (gameState.technique ? ` • Hardest step: ${gameState.technique}` : '');
             document.getElementById('victoryTime').textContent = formatTime(gameState.elapsedSeconds);
             document.getElementById('victoryBestTime').textContent = formatTime(stats.bestTimes[diff]);
             setTimeout(() => {
@@ -1489,8 +1150,10 @@
                 if (gameState.board[i] !== 0) counts[gameState.board[i]]++;
             }
 
-            // Corner slot mapping for crisp Snyder perimeter layout
-            const cornerSlotOrder = [0, 2, 6, 8, 1, 7, 3, 5, 4];
+            // Active hint: pattern cells to shade and candidates to cross out
+            const hint = gameState.hint;
+            const hintCells = new Set(hint ? hint.cells : []);
+            const hintElims = new Set(hint ? hint.elims.map(e => `${e.cell}:${e.digit}`) : []);
 
             for (let i = 0; i < 81; i++) {
                 const cellEl = gridEl.children[i];
@@ -1509,8 +1172,10 @@
                 let bgClass = 'bg-paper-elevated dark:bg-slate-elevated';
                 if (i === sel) {
                     bgClass = 'bg-paper-accentSoft dark:bg-slate-accentSoft ring-2 ring-inset ring-paper-accent dark:ring-slate-accent';
-                } else if (i === gameState.hintCell) {
+                } else if (hint && hint.type !== 'eliminate' && i === hint.cell) {
                     bgClass = 'bg-amber-100/80 dark:bg-amber-900/30 ring-2 ring-inset ring-amber-500';
+                } else if (hintCells.has(i)) {
+                    bgClass = 'bg-amber-100/80 dark:bg-amber-900/30';
                 } else if (isError) {
                     bgClass = 'bg-paper-errorBg dark:bg-slate-errorBg';
                 } else if (prefs.highlightMatches && spotlightDigit !== null && val === spotlightDigit) {
@@ -1542,26 +1207,31 @@
                     cornerContainer.className = `cell-corner-notes absolute inset-[1px] grid grid-cols-3 grid-rows-3 pointer-events-none ${noteSizeClass} font-mono font-bold leading-none text-paper-text/80 dark:text-slate-text/85`;
                     centerContainer.className = `cell-center-notes absolute inset-[2px] flex flex-wrap items-center justify-center content-center gap-x-[2px] pointer-events-none ${noteSizeClass} font-mono font-bold leading-none text-paper-accent dark:text-slate-accent tracking-tighter`;
 
-                    // Render Corner (Snyder) Notes
+                    // Render Positional Notes (Sudoku.com style: digit n always sits in slot n of a 3x3 mini-grid)
                     const cNotes = gameState.cornerNotes[i];
                     const slots = cornerContainer.children;
-                    for (let s = 0; s < 9; s++) slots[s].textContent = '';
-                    cNotes.forEach((n, idx) => {
-                        if (idx < 9) {
-                            const slotEl = slots[cornerSlotOrder[idx]];
-                            slotEl.textContent = n;
-                            if (prefs.highlightMatches && spotlightDigit === n) {
-                                slotEl.className = 'flex items-center justify-center rounded-[3px] bg-paper-accent text-white dark:bg-slate-accent dark:text-slate-bg font-bold px-[2px]';
-                            } else {
-                                slotEl.className = 'flex items-center justify-center';
-                            }
+                    const mNotes = gameState.centerNotes[i];
+                    for (let s = 0; s < 9; s++) {
+                        const n = s + 1;
+                        const slotEl = slots[s];
+                        // Eliminated candidates show crossed out in red, even if the player hadn't noted them
+                        const isElim = hintElims.has(`${i}:${n}`) && !mNotes.includes(n);
+                        slotEl.textContent = cNotes.includes(n) || isElim ? n : '';
+                        if (isElim) {
+                            slotEl.className = 'flex items-center justify-center text-paper-error dark:text-slate-error line-through';
+                        } else if (cNotes.includes(n) && prefs.highlightMatches && spotlightDigit === n) {
+                            slotEl.className = 'flex items-center justify-center rounded-[3px] bg-paper-accent text-white dark:bg-slate-accent dark:text-slate-bg font-bold px-[2px]';
+                        } else {
+                            slotEl.className = 'flex items-center justify-center';
                         }
-                    });
+                    }
 
                     // Render Center (Candidate) Notes
-                    const mNotes = gameState.centerNotes[i];
                     if (mNotes.length > 0) {
                         centerContainer.innerHTML = mNotes.map(n => {
+                            if (hintElims.has(`${i}:${n}`)) {
+                                return `<span class="text-paper-error dark:text-slate-error line-through">${n}</span>`;
+                            }
                             const isSpot = prefs.highlightMatches && spotlightDigit === n;
                             return isSpot
                                 ? `<span class="rounded-[3px] bg-paper-accent text-white dark:bg-slate-accent dark:text-slate-bg px-[2.5px] font-bold">${n}</span>`
@@ -1610,7 +1280,7 @@
             } else {
                 badge.classList.remove('hidden');
                 document.getElementById('mistakeCount').textContent = gameState.mistakes;
-                limitSuffix.textContent = prefs.mistakeMode === 'strict' ? '/ 3' : '';
+                limitSuffix.textContent = isMistakeLimitActive() ? '/ 3' : '';
             }
 
             // Quick Text Size Indicator
@@ -1716,41 +1386,139 @@
             saveGame();
         }
 
-        function startNewPuzzle(difficulty = gameState.difficulty) {
-            const loading = document.getElementById('loadingOverlay');
-            loading.classList.remove('hidden');
-            document.getElementById('pauseOverlay').classList.add('hidden');
+        // ==========================================
+        // PUZZLE SUPPLY: background generation + a bank of one ready puzzle per difficulty
+        // ==========================================
+        const STORAGE_KEY_BANK = 'grandmaster_sudoku_bank_v1';
+        const DIFFICULTIES = ['hard', 'expert', 'master', 'diabolical'];
 
-            // Yield briefly so spinner paints cleanly before heavy backtracking generation
-            setTimeout(() => {
-                const { puzzle, solution } = SudokuEngine.generatePuzzle(difficulty);
-                gameState = {
-                    difficulty,
-                    givens: puzzle.slice(),
-                    solution: solution.slice(),
-                    board: puzzle.slice(),
-                    cornerNotes: Array.from({ length: 81 }, () => []),
-                    centerNotes: Array.from({ length: 81 }, () => []),
-                    selectedCell: puzzle.findIndex(v => v === 0),
-                    activeDigit: null,
-                    inputMode: gameState.inputMode,
-                    noteMode: 'none',
-                    mistakes: 0,
-                    lastCountedMistakeKey: null,
-                    elapsedSeconds: 0,
-                    isPaused: false,
-                    isComplete: false,
-                    checkedErrors: new Set(),
-                    hintCell: null
+        let puzzleBank = {};
+        try {
+            puzzleBank = JSON.parse(localStorage.getItem(STORAGE_KEY_BANK) || '{}') || {};
+        } catch (e) {
+            puzzleBank = {};
+        }
+
+        function saveBank() {
+            localStorage.setItem(STORAGE_KEY_BANK, JSON.stringify(puzzleBank));
+        }
+
+        // Each generator runs engine.js in its own Web Worker. If workers are unavailable
+        // (e.g. the page was opened as a local file), it falls back to the main thread.
+        function createGenerator() {
+            let worker = null;
+            const pending = new Map();
+            let nextId = 1;
+
+            const runOnMainThread = (difficulty, resolve) => {
+                setTimeout(() => resolve(SudokuEngine.generatePuzzle(difficulty, { timeBudgetMs: 4000 })), 40);
+            };
+
+            try {
+                worker = new Worker('engine.js');
+                worker.onmessage = (e) => {
+                    const req = pending.get(e.data.id);
+                    pending.delete(e.data.id);
+                    if (req) req.resolve(e.data.result);
                 };
-                undoStack = [];
-                redoStack = [];
-                setStatus(`New ${capitalize(difficulty)} puzzle ready.`);
-                renderBoard();
-                startTimer();
-                saveGame();
+                worker.onerror = () => {
+                    worker = null;
+                    for (const req of pending.values()) runOnMainThread(req.difficulty, req.resolve);
+                    pending.clear();
+                };
+            } catch (e) {
+                worker = null;
+            }
+
+            return {
+                get inBackground() { return worker !== null; },
+                generate(difficulty) {
+                    return new Promise((resolve) => {
+                        if (!worker) return runOnMainThread(difficulty, resolve);
+                        const id = nextId++;
+                        pending.set(id, { difficulty, resolve });
+                        worker.postMessage({ id, difficulty });
+                    });
+                }
+            };
+        }
+
+        const foregroundGenerator = createGenerator(); // puzzles the player is waiting for
+        const backgroundGenerator = createGenerator(); // quietly refills the bank
+        let refillingBank = false;
+
+        async function refillBank() {
+            if (refillingBank || !backgroundGenerator.inBackground) return;
+            refillingBank = true;
+            for (const diff of DIFFICULTIES) {
+                if ((puzzleBank[diff] || []).length > 0) continue;
+                const result = await backgroundGenerator.generate(diff);
+                if (result) {
+                    puzzleBank[diff] = [...(puzzleBank[diff] || []), result];
+                    saveBank();
+                }
+                if (!backgroundGenerator.inBackground) break;
+            }
+            refillingBank = false;
+        }
+
+        function takeFromBank(difficulty) {
+            const list = puzzleBank[difficulty] || [];
+            while (list.length) {
+                const next = list.shift();
+                if (next && Array.isArray(next.puzzle) && next.puzzle.length === 81) {
+                    saveBank();
+                    return next;
+                }
+            }
+            return null;
+        }
+
+        let startingPuzzle = false;
+
+        async function startNewPuzzle(difficulty = gameState.difficulty) {
+            if (startingPuzzle) return;
+            startingPuzzle = true;
+            const loading = document.getElementById('loadingOverlay');
+            document.getElementById('pauseOverlay').classList.add('hidden');
+            stopTimer();
+
+            let next = takeFromBank(difficulty);
+            if (!next) {
+                loading.classList.remove('hidden');
+                next = await foregroundGenerator.generate(difficulty);
                 loading.classList.add('hidden');
-            }, 40);
+            }
+            startingPuzzle = false;
+
+            const { puzzle, solution } = next;
+            gameState = {
+                difficulty,
+                givens: puzzle.slice(),
+                solution: solution.slice(),
+                board: puzzle.slice(),
+                cornerNotes: Array.from({ length: 81 }, () => []),
+                centerNotes: Array.from({ length: 81 }, () => []),
+                selectedCell: puzzle.findIndex(v => v === 0),
+                activeDigit: null,
+                inputMode: gameState.inputMode,
+                noteMode: 'none',
+                mistakes: 0,
+                limitWaived: false,
+                elapsedSeconds: 0,
+                isPaused: false,
+                isComplete: false,
+                checkedErrors: new Set(),
+                hint: null,
+                technique: next.technique || null
+            };
+            undoStack = [];
+            redoStack = [];
+            setStatus(`New ${capitalize(difficulty)} puzzle ready.`);
+            renderBoard();
+            startTimer();
+            saveGame();
+            refillBank();
         }
 
         function resetCurrentBoard() {
@@ -1759,12 +1527,14 @@
             gameState.cornerNotes = Array.from({ length: 81 }, () => []);
             gameState.centerNotes = Array.from({ length: 81 }, () => []);
             gameState.mistakes = 0;
-            gameState.lastCountedMistakeKey = null;
+            gameState.limitWaived = false;
             gameState.checkedErrors.clear();
-            gameState.hintCell = null;
+            gameState.hint = null;
             gameState.isComplete = false;
+            gameState.elapsedSeconds = 0;
             setStatus('Board reset to initial clues.');
             renderBoard();
+            startTimer();
             saveGame();
         }
 
@@ -1786,6 +1556,8 @@
                 lightBtn.classList.add(...activeCls);
                 darkBtn.classList.remove(...activeCls);
             }
+            document.querySelector('meta[name="theme-color"]')
+                .setAttribute('content', prefs.theme === 'slate' ? '#0E1013' : '#FAF8F5');
         }
 
         function syncSettingsUI() {
@@ -1847,6 +1619,29 @@
             document.getElementById(id).classList.add('hidden');
         }
 
+        // True if the current puzzle has any player input worth protecting
+        function hasProgress() {
+            if (gameState.isComplete) return false;
+            for (let i = 0; i < 81; i++) {
+                if (gameState.board[i] !== gameState.givens[i]) return true;
+                if (gameState.cornerNotes[i].length || gameState.centerNotes[i].length) return true;
+            }
+            return false;
+        }
+
+        // Ask before throwing away an in-progress game; abandoning one ends the win streak
+        function confirmAbandon(message) {
+            if (!hasProgress()) return true;
+            if (!window.confirm(message)) return false;
+            stats.streak = 0;
+            saveStats();
+            return true;
+        }
+
+        function isMistakeLimitActive() {
+            return prefs.mistakeMode === 'strict' && !gameState.limitWaived;
+        }
+
         function capitalize(str) {
             return str.charAt(0).toUpperCase() + str.slice(1);
         }
@@ -1894,7 +1689,7 @@
             document.getElementById('checkBtn').addEventListener('click', checkBoardForErrors);
 
             document.getElementById('dismissHintBtn').addEventListener('click', () => {
-                gameState.hintCell = null;
+                gameState.hint = null;
                 setStatus('Ready.');
                 renderBoard();
             });
@@ -1923,6 +1718,7 @@
             document.querySelectorAll('.diff-option').forEach(btn => {
                 btn.addEventListener('click', () => {
                     const diff = btn.dataset.diff;
+                    if (!confirmAbandon(`Start a new ${capitalize(diff)} puzzle? Your current game will be lost.`)) return;
                     closeModal('difficultyModal');
                     startNewPuzzle(diff);
                 });
@@ -1983,21 +1779,23 @@
                 savePrefs();
             });
             document.getElementById('restartPuzzleBtn').addEventListener('click', () => {
+                if (hasProgress() && !window.confirm('Clear all your entries and notes and restart this puzzle?')) return;
                 closeModal('settingsModal');
                 resetCurrentBoard();
             });
             document.getElementById('newPuzzleFromSettingsBtn').addEventListener('click', () => {
+                if (!confirmAbandon('Start a new puzzle? Your current game will be lost.')) return;
                 closeModal('settingsModal');
                 startNewPuzzle(gameState.difficulty);
             });
 
             // Game Over Modal Actions
             document.getElementById('secondChanceBtn').addEventListener('click', () => {
-                prefs.mistakeMode = 'unlimited';
-                savePrefs();
+                gameState.limitWaived = true;
+                saveGame();
                 closeModal('gameOverModal');
                 updateToolbarUI();
-                setStatus('Switched to Unlimited Mistakes — keep solving!');
+                setStatus('Mistake limit lifted for this puzzle — keep solving!');
             });
             document.getElementById('gameOverRetryBtn').addEventListener('click', () => {
                 closeModal('gameOverModal');
@@ -2079,8 +1877,18 @@
                 renderBoard();
                 startTimer();
                 setStatus(`Resumed ${capitalize(gameState.difficulty)} game.`);
+                refillBank();
             } else {
-                startNewPuzzle('master');
+                startNewPuzzle(resumed ? gameState.difficulty : 'master');
+            }
+
+            // Offline support: cache the app so it opens without internet (needs https or localhost)
+            if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+                navigator.serviceWorker.register('sw.js').catch(() => {});
+            }
+            // Ask the browser not to evict saved games & stats when storage is tight
+            if (navigator.storage && navigator.storage.persist) {
+                navigator.storage.persist().catch(() => {});
             }
         });
     </script>
