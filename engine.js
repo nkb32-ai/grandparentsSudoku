@@ -114,8 +114,11 @@
 
     // ==========================================
     // TECHNIQUES (each returns the first step it finds, or null)
-    // Levels: 1 singles, 2 locked candidates, 3 pairs, 4 triples & X-Wing,
-    //         5 quads, Swordfish, XY-Wing & XYZ-Wing, 6 Jellyfish & coloring
+    // Levels: 1 singles, 2 locked candidates, 3 pairs,
+    //         4 triples, X-Wing, Skyscraper, 2-String Kite, Turbot Fish
+    //         5 quads, Swordfish, XY-Wing, XYZ-Wing, W-Wing, Unique Rectangle
+    //         6 Jellyfish, Simple Coloring, X-Chain, XY-Chain
+    //         7 forcing chains
     // ==========================================
     function nakedSingle(s) {
         for (let i = 0; i < 81; i++) {
@@ -418,17 +421,283 @@
         return null;
     }
 
+    // ---------- Chains ----------
+    // Strong links for digit d: the only two places for d in some house
+    function strongLinks(s, d) {
+        const links = new Map();
+        for (const h of HOUSES) {
+            const spots = h.cells.filter(c => has(s, c, d));
+            if (spots.length !== 2) continue;
+            const [a, b] = spots;
+            if (!links.has(a)) links.set(a, []);
+            if (!links.has(b)) links.set(b, []);
+            links.get(a).push({ to: b, house: h });
+            links.get(b).push({ to: a, house: h });
+        }
+        return links;
+    }
+
+    // Walk a BFS node list back to its start
+    function chainPath(nodes, k) {
+        const path = [];
+        for (let i = k; i !== -1; i = nodes[i].parent) path.unshift(nodes[i]);
+        return path;
+    }
+
+    function onPath(nodes, k, cell) {
+        for (let i = k; i !== -1; i = nodes[i].parent) if (nodes[i].cell === cell) return true;
+        return false;
+    }
+
+    // Single-digit chains alternating strong and weak links, starting and ending on strong links.
+    // "start isn't d" forces "end is d", so one of the two ends is d.
+    function findDigitChain(s, d, minStrong, maxStrong) {
+        const links = strongLinks(s, d);
+        const dCells = [];
+        for (let c = 0; c < 81; c++) if (has(s, c, d)) dCells.push(c);
+
+        for (const start of links.keys()) {
+            const nodes = [{ cell: start, on: false, parent: -1, strong: 0, house: null }];
+            const seen = new Set([`${start}:0`]);
+            for (let k = 0; k < nodes.length; k++) {
+                const node = nodes[k];
+                if (!node.on) {
+                    if (node.strong >= maxStrong) continue;
+                    for (const { to, house } of links.get(node.cell) || []) {
+                        if (seen.has(`${to}:1`) || onPath(nodes, k, to)) continue;
+                        seen.add(`${to}:1`);
+                        nodes.push({ cell: to, on: true, parent: k, strong: node.strong + 1, house });
+                        if (node.strong + 1 < minStrong) continue;
+                        const elims = dCells
+                            .filter(c => c !== start && c !== to && sees(c, start) && sees(c, to))
+                            .map(c => ({ cell: c, digit: d }));
+                        if (elims.length) return { path: chainPath(nodes, nodes.length - 1), elims };
+                    }
+                } else {
+                    for (const c of dCells) {
+                        if (c === node.cell || !sees(c, node.cell)) continue;
+                        if (seen.has(`${c}:0`) || onPath(nodes, k, c)) continue;
+                        seen.add(`${c}:0`);
+                        nodes.push({ cell: c, on: false, parent: k, strong: node.strong, house: null });
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    function digitChainText(path, d) {
+        return path.map(n => `${cellName(n.cell)}${n.on ? '=' : '≠'}${d}`).join(' → ');
+    }
+
+    // Two strong links joined by a weak link: Skyscraper, 2-String Kite or Turbot Fish
+    function turbotFish(s) {
+        for (let d = 1; d <= 9; d++) {
+            const found = findDigitChain(s, d, 2, 2);
+            if (!found) continue;
+            const [a, b, c, e] = found.path;
+            const h1 = b.house, h2 = e.house;
+            let technique = 'Turbot Fish';
+            if (h1.type === h2.type && h1.type !== 'box') technique = 'Skyscraper';
+            else if (h1.type !== 'box' && h2.type !== 'box' && h1.type !== h2.type && boxOf(b.cell) === boxOf(c.cell)) technique = '2-String Kite';
+            return makeStep(technique, 4, {
+                elims: found.elims, cells: found.path.map(n => n.cell),
+                message: `${technique} on ${d}: ${digitChainText(found.path, d)}. Either ${cellName(a.cell)} or ${cellName(e.cell)} is ${d}, so remove ${d} from cells that see both.`
+            });
+        }
+        return null;
+    }
+
+    function xChain(s) {
+        for (let d = 1; d <= 9; d++) {
+            const found = findDigitChain(s, d, 3, 6);
+            if (!found) continue;
+            const first = found.path[0].cell, last = found.path[found.path.length - 1].cell;
+            return makeStep('X-Chain', 6, {
+                elims: found.elims, cells: found.path.map(n => n.cell),
+                message: `X-Chain on ${d}: ${digitChainText(found.path, d)}. Either ${cellName(first)} or ${cellName(last)} is ${d}, so remove ${d} from cells that see both.`
+            });
+        }
+        return null;
+    }
+
+    // Chain of two-candidate cells: if the first cell isn't z, the last one is
+    function xyChain(s) {
+        const bivalue = bivalueCells(s);
+        for (const start of bivalue) {
+            for (const z of digitsOf(s.cands[start])) {
+                const nodes = [{ cell: start, on: digitsOf(s.cands[start] & ~bit(z))[0], parent: -1, len: 1 }];
+                const seen = new Set([`${start}:${nodes[0].on}`]);
+                for (let k = 0; k < nodes.length; k++) {
+                    const node = nodes[k];
+                    if (node.len >= 8) continue;
+                    for (const b of bivalue) {
+                        if (b === node.cell || !sees(b, node.cell) || !(s.cands[b] & bit(node.on))) continue;
+                        const on = digitsOf(s.cands[b] & ~bit(node.on))[0];
+                        if (seen.has(`${b}:${on}`) || onPath(nodes, k, b)) continue;
+                        seen.add(`${b}:${on}`);
+                        nodes.push({ cell: b, on, parent: k, len: node.len + 1 });
+                        if (on !== z || node.len + 1 < 3) continue;
+                        const elims = [];
+                        for (let c = 0; c < 81; c++) {
+                            if (c !== start && c !== b && has(s, c, z) && sees(c, start) && sees(c, b)) elims.push({ cell: c, digit: z });
+                        }
+                        if (elims.length) {
+                            const path = chainPath(nodes, nodes.length - 1);
+                            return makeStep('XY-Chain', 6, {
+                                elims, cells: path.map(n => n.cell),
+                                message: `XY-Chain: ${path.map(n => `${cellName(n.cell)}(${digitsOf(s.cands[n.cell]).join('/')})`).join(' → ')}. Either ${cellName(start)} or ${cellName(b)} is ${z}, so remove ${z} from cells that see both.`
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    // Two identical x/y cells that don't see each other, joined by a strong link on x: one of them is y
+    function wWing(s) {
+        const bivalue = bivalueCells(s);
+        for (let i = 0; i < bivalue.length; i++) {
+            for (let j = i + 1; j < bivalue.length; j++) {
+                const P = bivalue[i], Q = bivalue[j];
+                const m = s.cands[P];
+                if (s.cands[Q] !== m || sees(P, Q)) continue;
+                for (const x of digitsOf(m)) {
+                    const y = digitsOf(m & ~bit(x))[0];
+                    for (const h of HOUSES) {
+                        const spots = h.cells.filter(c => has(s, c, x));
+                        if (spots.length !== 2 || spots.includes(P) || spots.includes(Q)) continue;
+                        const [s1, s2] = spots;
+                        if (!((sees(s1, P) && sees(s2, Q)) || (sees(s1, Q) && sees(s2, P)))) continue;
+                        const elims = [];
+                        for (let c = 0; c < 81; c++) {
+                            if (c !== P && c !== Q && has(s, c, y) && sees(c, P) && sees(c, Q)) elims.push({ cell: c, digit: y });
+                        }
+                        if (elims.length) {
+                            return makeStep('W-Wing', 5, {
+                                elims, cells: [P, Q, s1, s2],
+                                message: `W-Wing: ${cellName(P)} and ${cellName(Q)} both hold ${x}/${y}, linked by the only two ${x}s in ${h.label} (${cellName(s1)}, ${cellName(s2)}). One of them must be ${y}, so remove ${y} from cells that see both.`
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    // Unique Rectangle (type 1): a fourth corner can't complete a swappable a/b rectangle,
+    // because that would give the puzzle two solutions
+    function uniqueRectangle(s) {
+        for (let r1 = 0; r1 < 9; r1++) for (let r2 = r1 + 1; r2 < 9; r2++) {
+            for (let c1 = 0; c1 < 9; c1++) for (let c2 = c1 + 1; c2 < 9; c2++) {
+                const corners = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+                if (new Set(corners.map(boxOf)).size !== 2) continue;
+                if (corners.some(c => s.board[c] !== 0)) continue;
+                const pairs = corners.filter(c => popcount(s.cands[c]) === 2);
+                if (pairs.length !== 3) continue;
+                const m = s.cands[pairs[0]];
+                if (!pairs.every(c => s.cands[c] === m)) continue;
+                const extra = corners.find(c => !pairs.includes(c));
+                if ((s.cands[extra] & m) !== m) continue;
+                const [a, b] = digitsOf(m);
+                return makeStep('Unique Rectangle', 5, {
+                    elims: [{ cell: extra, digit: a }, { cell: extra, digit: b }], cells: corners,
+                    message: `Unique Rectangle: ${joinList(pairs.map(cellName))} can only be ${a}/${b}. If ${cellName(extra)} were also ${a} or ${b}, the ${a}s and ${b}s could be swapped and the puzzle would have two solutions, so remove ${a} and ${b} from ${cellName(extra)}.`
+                });
+            }
+        }
+        return null;
+    }
+
+    // ---------- Forcing chains ----------
+    // Place a digit, then follow singles until a contradiction or until nothing more follows
+    function propagate(s, cell, digit, maxSteps) {
+        const board = s.board.slice(), cands = s.cands.slice();
+        const chain = [];
+        const place = (c, d) => {
+            board[c] = d;
+            cands[c] = 0;
+            for (const p of PEERS[c]) cands[p] &= ~bit(d);
+            chain.push({ cell: c, digit: d });
+        };
+        place(cell, digit);
+
+        for (let step = 0; step <= maxSteps; step++) {
+            for (let i = 0; i < 81; i++) {
+                if (board[i] === 0 && cands[i] === 0) return { chain, contradiction: `${cellName(i)} would have no candidates left` };
+            }
+            let single = null;
+            for (const h of HOUSES) {
+                let placed = 0, once = 0, twice = 0;
+                for (const c of h.cells) {
+                    if (board[c]) { placed |= bit(board[c]); continue; }
+                    twice |= once & cands[c];
+                    once |= cands[c];
+                }
+                const missing = ALL_DIGITS & ~placed & ~once;
+                if (missing) return { chain, contradiction: `${h.label} would have no place for ${digitsOf(missing)[0]}` };
+                const hidden = once & ~twice & ~placed;
+                if (!single && hidden) {
+                    const d = digitsOf(hidden)[0];
+                    single = { cell: h.cells.find(c => board[c] === 0 && (cands[c] & bit(d))), digit: d };
+                }
+            }
+            if (step === maxSteps) break;
+            for (let i = 0; i < 81 && !single; i++) {
+                if (board[i] === 0 && popcount(cands[i]) === 1) single = { cell: i, digit: digitsOf(cands[i])[0] };
+            }
+            if (!single) break;
+            place(single.cell, single.digit);
+        }
+        return { chain, contradiction: null };
+    }
+
+    // Assume a candidate; if the consequences break the puzzle, that candidate is false.
+    // Picks the shortest such chain so the hint stays readable.
+    function forcingChain(s) {
+        const empties = [];
+        for (let i = 0; i < 81; i++) if (s.board[i] === 0) empties.push(i);
+        empties.sort((a, b) => popcount(s.cands[a]) - popcount(s.cands[b]));
+
+        let best = null;
+        for (const cell of empties) {
+            for (const d of digitsOf(s.cands[cell])) {
+                const limit = best ? best.chain.length - 2 : 20;
+                if (limit < 0) break;
+                const res = propagate(s, cell, d, limit);
+                if (res.contradiction && (!best || res.chain.length < best.chain.length)) best = { cell, digit: d, ...res };
+            }
+            if (best && best.chain.length <= 3) break;
+        }
+        if (!best) return null;
+
+        const steps = best.chain.slice(1);
+        const shown = steps.slice(0, 6).map(x => `${cellName(x.cell)}=${x.digit}`).join(', ');
+        const consequence = steps.length
+            ? `then ${shown}${steps.length > 6 ? ', …' : ''}, and ${best.contradiction}`
+            : `then ${best.contradiction}`;
+        return makeStep('Forcing Chain', 7, {
+            elims: [{ cell: best.cell, digit: best.digit }],
+            cells: best.chain.map(x => x.cell),
+            message: `Forcing Chain: if ${cellName(best.cell)} were ${best.digit}, ${consequence}. So ${cellName(best.cell)} can't be ${best.digit}.`
+        });
+    }
+
     // Ordered easiest-first; the solver always uses the first technique that makes progress
     const TECHNIQUES = [
-        nakedSingle, hiddenSingle,
-        lockedCandidates,
-        nakedSubset(2), hiddenSubset(2),
-        nakedSubset(3), hiddenSubset(3), fish(2),
-        nakedSubset(4), hiddenSubset(4), fish(3), xyWing, xyzWing,
-        fish(4), simpleColoring
+        nakedSingle, hiddenSingle,                                                           // 1
+        lockedCandidates,                                                                    // 2
+        nakedSubset(2), hiddenSubset(2),                                                     // 3
+        nakedSubset(3), hiddenSubset(3), fish(2), turbotFish,                                // 4
+        nakedSubset(4), hiddenSubset(4), fish(3), xyWing, xyzWing, wWing, uniqueRectangle,  // 5
+        fish(4), simpleColoring, xChain, xyChain,                                            // 6
+        forcingChain                                                                         // 7
     ];
 
-    const BEYOND_LEVEL = 7; // needs forcing chains / trial and error
+    const BEYOND_LEVEL = 8; // needs nested forcing chains / trial and error
 
     function findStep(s) {
         for (const technique of TECHNIQUES) {
@@ -452,7 +721,7 @@
         return {
             solved,
             level: solved ? level : BEYOND_LEVEL,
-            hardest: solved ? hardest : 'Forcing chains',
+            hardest: solved ? hardest : 'Beyond forcing chains',
             steps
         };
     }
@@ -531,9 +800,10 @@
     // Each tier is defined by the hardest technique the puzzle REQUIRES
     const TIERS = {
         hard: { min: 2, max: 3 },       // pointing, box/line, pairs
-        expert: { min: 4, max: 4 },     // triples, X-Wing
-        master: { min: 5, max: 5 },     // quads, Swordfish, XY-Wing, XYZ-Wing
-        diabolical: { min: 6, max: 6 }  // Jellyfish or coloring chains (every step still has a real hint)
+        expert: { min: 4, max: 4 },     // triples, X-Wing, Skyscraper, 2-String Kite
+        master: { min: 5, max: 5 },     // quads, Swordfish, XY/XYZ/W-Wing, Unique Rectangle
+        diabolical: { min: 6, max: 6 }, // Jellyfish, coloring, X-Chain, XY-Chain
+        extreme: { min: 7, max: 7 }     // forcing chains (every step still has a real hint)
     };
 
     // Above this many clues a board looks too easy for advanced players, even if the logic is hard
@@ -642,7 +912,7 @@
         return {
             type: 'place', key: `reveal:${bestIdx}`, technique: 'Reveal',
             cell: bestIdx, digit: solution[bestIdx], cells: [bestIdx], elims: [], notesAfter: {},
-            message: `No standard technique applies here (this needs forcing chains). ${cellName(bestIdx)} is ${solution[bestIdx]}.`
+            message: `No technique in the hint engine applies here. ${cellName(bestIdx)} is ${solution[bestIdx]}.`
         };
     }
 

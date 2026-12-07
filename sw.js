@@ -2,7 +2,7 @@
 // Strategy: serve from cache instantly, refresh the cache in the background,
 // so the game always opens offline and picks up updates on the next launch.
 // Bump CACHE_VERSION when the list of files below changes.
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = `grandmaster-sudoku-${CACHE_VERSION}`;
 
 const APP_FILES = [

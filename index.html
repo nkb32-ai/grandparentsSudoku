@@ -281,8 +281,8 @@
     <!-- ==================== MODALS ==================== -->
 
     <!-- Difficulty / New Game Modal -->
-    <div id="difficultyModal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
-        <div class="w-full max-w-md rounded-2xl bg-paper-elevated dark:bg-slate-elevated border border-paper-border dark:border-slate-border p-5 shadow-2xl">
+    <div id="difficultyModal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-4 overflow-y-auto">
+        <div class="w-full max-w-md rounded-2xl bg-paper-elevated dark:bg-slate-elevated border border-paper-border dark:border-slate-border p-5 shadow-2xl my-auto">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="font-serif text-2xl font-semibold">Select Difficulty</h2>
                 <button data-close-modal="difficultyModal" class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-paper-muted dark:text-slate-muted hover:bg-paper-surface dark:hover:bg-slate-surface">
@@ -300,26 +300,33 @@
                 <button data-diff="expert" class="diff-option min-h-[64px] w-full text-left p-4 rounded-xl border border-paper-border dark:border-slate-border hover:border-paper-accent dark:hover:border-slate-accent bg-paper-bg dark:bg-slate-bg transition flex items-center justify-between gap-2 tactile-btn">
                     <div>
                         <div class="font-bold text-base">Expert</div>
-                        <div class="text-sm text-paper-muted dark:text-slate-muted">Needs triples or an X-Wing</div>
+                        <div class="text-sm text-paper-muted dark:text-slate-muted">Needs triples, X-Wing, Skyscraper or 2-String Kite</div>
                     </div>
                     <span class="text-sm font-mono font-semibold text-paper-muted dark:text-slate-muted shrink-0">★★</span>
                 </button>
                 <button data-diff="master" class="diff-option min-h-[64px] w-full text-left p-4 rounded-xl border border-paper-border dark:border-slate-border hover:border-paper-accent dark:hover:border-slate-accent bg-paper-bg dark:bg-slate-bg transition flex items-center justify-between gap-2 tactile-btn">
                     <div>
-                        <div class="font-bold text-base flex items-center gap-2">
-                            Master
-                            <span class="text-xs uppercase tracking-wider px-2 py-0.5 rounded bg-paper-accentSoft dark:bg-slate-accentSoft text-paper-accent dark:text-slate-accent font-bold">Top Tier</span>
-                        </div>
-                        <div class="text-sm text-paper-muted dark:text-slate-muted">Needs Swordfish, XY-Wing, XYZ-Wing or quads</div>
+                        <div class="font-bold text-base">Master</div>
+                        <div class="text-sm text-paper-muted dark:text-slate-muted">Needs Swordfish, XY/XYZ/W-Wing or Unique Rectangle</div>
                     </div>
                     <span class="text-sm font-mono font-semibold text-paper-muted dark:text-slate-muted shrink-0">★★★</span>
                 </button>
                 <button data-diff="diabolical" class="diff-option min-h-[64px] w-full text-left p-4 rounded-xl border border-paper-border dark:border-slate-border hover:border-paper-accent dark:hover:border-slate-accent bg-paper-bg dark:bg-slate-bg transition flex items-center justify-between gap-2 tactile-btn">
                     <div>
                         <div class="font-bold text-base">Diabolical</div>
-                        <div class="text-sm text-paper-muted dark:text-slate-muted">Needs coloring chains or a Jellyfish</div>
+                        <div class="text-sm text-paper-muted dark:text-slate-muted">Needs X-Chains, XY-Chains, coloring or a Jellyfish</div>
                     </div>
                     <span class="text-sm font-mono font-semibold text-paper-muted dark:text-slate-muted shrink-0">★★★★</span>
+                </button>
+                <button data-diff="extreme" class="diff-option min-h-[64px] w-full text-left p-4 rounded-xl border border-paper-border dark:border-slate-border hover:border-paper-accent dark:hover:border-slate-accent bg-paper-bg dark:bg-slate-bg transition flex items-center justify-between gap-2 tactile-btn">
+                    <div>
+                        <div class="font-bold text-base flex items-center gap-2">
+                            Extreme
+                            <span class="text-xs uppercase tracking-wider px-2 py-0.5 rounded bg-paper-accentSoft dark:bg-slate-accentSoft text-paper-accent dark:text-slate-accent font-bold">Top Tier</span>
+                        </div>
+                        <div class="text-sm text-paper-muted dark:text-slate-muted">Needs forcing chains: follow an assumption to a contradiction</div>
+                    </div>
+                    <span class="text-sm font-mono font-semibold text-paper-muted dark:text-slate-muted shrink-0">★★★★★</span>
                 </button>
             </div>
         </div>
@@ -649,7 +656,8 @@
                 hard: null,
                 expert: null,
                 master: null,
-                diabolical: null
+                diabolical: null,
+                extreme: null
             }
         };
 
@@ -1390,7 +1398,7 @@
         // PUZZLE SUPPLY: background generation + a bank of one ready puzzle per difficulty
         // ==========================================
         const STORAGE_KEY_BANK = 'grandmaster_sudoku_bank_v1';
-        const DIFFICULTIES = ['hard', 'expert', 'master', 'diabolical'];
+        const DIFFICULTIES = ['hard', 'expert', 'master', 'diabolical', 'extreme'];
 
         let puzzleBank = {};
         try {
@@ -1600,7 +1608,7 @@
             document.getElementById('statBestStreak').textContent = stats.bestStreak;
 
             const list = document.getElementById('bestTimesList');
-            const tiers = ['hard', 'expert', 'master', 'diabolical'];
+            const tiers = DIFFICULTIES;
             list.innerHTML = tiers.map(t => `
                 <div class="flex items-center justify-between py-2 px-3 rounded-xl bg-paper-bg dark:bg-slate-bg border border-paper-border/60 dark:border-slate-border/60">
                     <span class="font-medium">${capitalize(t)}</span>
